@@ -1,0 +1,165 @@
+name: iOS qualification
+on:
+  push:
+    branches: [qualification/phase-1b]
+permissions:
+  contents: read
+concurrency:
+  group: mileage-qualification
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+  GIT_TERMINAL_PROMPT: "0"
+jobs:
+  portable:
+    if: >-
+      github.repository == 'SmithSoftwareDev/GPSMileageTracker_iOS' &&
+      github.event.repository.id == 1513142497 &&
+      github.event.repository.owner.id == 371015829 &&
+      github.event.repository.fork == false &&
+      github.event.forced == false &&
+      github.event.repository.visibility == 'public' &&
+      github.event.repository.default_branch == 'main' &&
+      github.event.deleted == false &&
+      github.ref == 'refs/heads/qualification/phase-1b'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check exact public revision
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          main=$(git -c credential.helper= ls-remote --refs https://github.com/SmithSoftwareDev/GPSMileageTracker_iOS.git refs/heads/main | cut -f1)
+          test "$main" = ee09d4fd320e442eb13f45d120ca9aceea06385c
+          git init -q
+          git -c credential.helper= fetch -q --no-tags --depth=3 https://github.com/SmithSoftwareDev/GPSMileageTracker_iOS.git "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = 55154c4955b11f1694d3bd3794445698f2e87775
+          test "$(git rev-parse HEAD^^)" = ee09d4fd320e442eb13f45d120ca9aceea06385c
+          python3 -B ci/verify.py
+      - name: Qualify portable
+        run: bash ci/portable.sh portable
+  scale:
+    needs: portable
+    if: >-
+      github.repository == 'SmithSoftwareDev/GPSMileageTracker_iOS' &&
+      github.event.repository.id == 1513142497 &&
+      github.event.repository.owner.id == 371015829 &&
+      github.event.repository.fork == false &&
+      github.event.forced == false &&
+      github.event.repository.visibility == 'public' &&
+      github.event.repository.default_branch == 'main' &&
+      github.event.deleted == false &&
+      github.ref == 'refs/heads/qualification/phase-1b'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Check exact public revision
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          main=$(git -c credential.helper= ls-remote --refs https://github.com/SmithSoftwareDev/GPSMileageTracker_iOS.git refs/heads/main | cut -f1)
+          test "$main" = ee09d4fd320e442eb13f45d120ca9aceea06385c
+          git init -q
+          git -c credential.helper= fetch -q --no-tags --depth=3 https://github.com/SmithSoftwareDev/GPSMileageTracker_iOS.git "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = 55154c4955b11f1694d3bd3794445698f2e87775
+          test "$(git rev-parse HEAD^^)" = ee09d4fd320e442eb13f45d120ca9aceea06385c
+          python3 -B ci/verify.py
+      - name: Qualify scale
+        run: bash ci/portable.sh scale
+  compile:
+    needs: portable
+    if: >-
+      github.repository == 'SmithSoftwareDev/GPSMileageTracker_iOS' &&
+      github.event.repository.id == 1513142497 &&
+      github.event.repository.owner.id == 371015829 &&
+      github.event.repository.fork == false &&
+      github.event.forced == false &&
+      github.event.repository.visibility == 'public' &&
+      github.event.repository.default_branch == 'main' &&
+      github.event.deleted == false &&
+      github.ref == 'refs/heads/qualification/phase-1b'
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - name: Check exact public revision
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          main=$(git -c credential.helper= ls-remote --refs https://github.com/SmithSoftwareDev/GPSMileageTracker_iOS.git refs/heads/main | cut -f1)
+          test "$main" = ee09d4fd320e442eb13f45d120ca9aceea06385c
+          git init -q
+          git -c credential.helper= fetch -q --no-tags --depth=3 https://github.com/SmithSoftwareDev/GPSMileageTracker_iOS.git "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = 55154c4955b11f1694d3bd3794445698f2e87775
+          test "$(git rev-parse HEAD^^)" = ee09d4fd320e442eb13f45d120ca9aceea06385c
+          python3 -B ci/verify.py
+      - name: Qualify compile
+        run: bash ci/apple.sh compile
+  unit:
+    needs: compile
+    if: >-
+      github.repository == 'SmithSoftwareDev/GPSMileageTracker_iOS' &&
+      github.event.repository.id == 1513142497 &&
+      github.event.repository.owner.id == 371015829 &&
+      github.event.repository.fork == false &&
+      github.event.forced == false &&
+      github.event.repository.visibility == 'public' &&
+      github.event.repository.default_branch == 'main' &&
+      github.event.deleted == false &&
+      github.ref == 'refs/heads/qualification/phase-1b'
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - name: Check exact public revision
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          main=$(git -c credential.helper= ls-remote --refs https://github.com/SmithSoftwareDev/GPSMileageTracker_iOS.git refs/heads/main | cut -f1)
+          test "$main" = ee09d4fd320e442eb13f45d120ca9aceea06385c
+          git init -q
+          git -c credential.helper= fetch -q --no-tags --depth=3 https://github.com/SmithSoftwareDev/GPSMileageTracker_iOS.git "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = 55154c4955b11f1694d3bd3794445698f2e87775
+          test "$(git rev-parse HEAD^^)" = ee09d4fd320e442eb13f45d120ca9aceea06385c
+          python3 -B ci/verify.py
+      - name: Qualify unit
+        run: bash ci/apple.sh unit
+  ui:
+    needs: unit
+    if: >-
+      github.repository == 'SmithSoftwareDev/GPSMileageTracker_iOS' &&
+      github.event.repository.id == 1513142497 &&
+      github.event.repository.owner.id == 371015829 &&
+      github.event.repository.fork == false &&
+      github.event.forced == false &&
+      github.event.repository.visibility == 'public' &&
+      github.event.repository.default_branch == 'main' &&
+      github.event.deleted == false &&
+      github.ref == 'refs/heads/qualification/phase-1b'
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Check exact public revision
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          main=$(git -c credential.helper= ls-remote --refs https://github.com/SmithSoftwareDev/GPSMileageTracker_iOS.git refs/heads/main | cut -f1)
+          test "$main" = ee09d4fd320e442eb13f45d120ca9aceea06385c
+          git init -q
+          git -c credential.helper= fetch -q --no-tags --depth=3 https://github.com/SmithSoftwareDev/GPSMileageTracker_iOS.git "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = 55154c4955b11f1694d3bd3794445698f2e87775
+          test "$(git rev-parse HEAD^^)" = ee09d4fd320e442eb13f45d120ca9aceea06385c
+          python3 -B ci/verify.py
+      - name: Qualify ui
+        run: bash ci/apple.sh ui
