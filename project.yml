@@ -1,0 +1,66 @@
+name: GPSMileageTracker
+options:
+  createIntermediateGroups: true
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    GENERATE_INFOPLIST_FILE: "YES"
+targets:
+  GPSMileageTracker:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: App
+        excludes: ["Info.plist", "PrivacyInfo.xcprivacy"]
+      - path: App/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: Sources/MilesCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.wiz3rdlibre.libremiles
+        INFOPLIST_FILE: App/Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
+        ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: "NO"
+  GPSMileageTrackerTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources: [NativeTests]
+    dependencies:
+      - target: GPSMileageTracker
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.wiz3rdlibre.libremiles.tests
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/GPSMileageTracker.app/GPSMileageTracker"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+  GPSMileageTrackerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources: [UITests]
+    dependencies:
+      - target: GPSMileageTracker
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.wiz3rdlibre.libremiles.uitests
+        TEST_TARGET_NAME: GPSMileageTracker
+schemes:
+  GPSMileageTracker:
+    build:
+      targets:
+        GPSMileageTracker: all
+        GPSMileageTrackerTests: [test]
+        GPSMileageTrackerUITests: [test]
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets:
+        - GPSMileageTrackerTests
+        - GPSMileageTrackerUITests

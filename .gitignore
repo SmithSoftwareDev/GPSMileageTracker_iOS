@@ -1,0 +1,16 @@
+.build/
+DerivedData/
+*.xcodeproj/
+*.xcworkspace/
+*.xcuserstate
+xcuserdata/
+.DS_Store
+*.ipa
+*.xcresult
+.swiftpm/
+*.mobileprovision
+*.p12
+*.pem
+*.xcarchive/
+*.zip
+.env
