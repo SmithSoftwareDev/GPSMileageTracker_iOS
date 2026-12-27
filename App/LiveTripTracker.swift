@@ -22,11 +22,11 @@ final class LiveTripTracker: NSObject, ObservableObject, CLLocationManagerDelega
     @Published private(set) var starting = false
     @Published private(set) var status = "GPS is off"
     private let driver: LocationDriver
-    private let foreground: () -> Bool
+    private let foreground: @MainActor () -> Bool
     private var session: RecordingSession?
     private weak var store: MilesStore?
 
-    init(driver: LocationDriver, foreground: @escaping () -> Bool = { UIApplication.shared.applicationState == .active }) {
+    init(driver: LocationDriver, foreground: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active }) {
         self.driver = driver
         self.foreground = foreground
         super.init()
