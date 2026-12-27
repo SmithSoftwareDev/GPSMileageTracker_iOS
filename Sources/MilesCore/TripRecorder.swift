@@ -43,7 +43,9 @@ public final class TripRecorder {
         let deltaSeconds = fix.time.timeIntervalSince(previous.time)
         guard deltaSeconds > 0 else { return false }
         let segment = Self.distance(from: previous.coordinate, to: fix.coordinate)
-        guard segment >= 12, segment / deltaSeconds <= 70,
+        // Keep the last accepted anchor while the two uncertainty circles overlap.
+        let uncertainty = previous.horizontalAccuracyMeters + fix.horizontalAccuracyMeters
+        guard segment >= 12, segment > uncertainty, segment / deltaSeconds <= 70,
               ArchiveValidation.validDistance(distanceMeters + segment),
               acceptedFixCount < Int.max else { return false }
         distanceMeters += segment

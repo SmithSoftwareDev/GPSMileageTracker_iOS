@@ -6,7 +6,7 @@ An offline SwiftUI mileage log for iPhone, targeting iOS 16.0 and later. The hom
 
 Add a vehicle, then add a manual trip with dates, mileage, category and notes. Tap a saved trip to edit it. Swipe and confirm to delete. Edits to recorded trips preserve their measured fields. GPS starts only on request. After the permission prompt, tap Start GPS again. An active recording can continue in the background. iOS can suspend or terminate it.
 
-Stop and save to finish, or stop to leave an unfinished trip. Only committed progress is recoverable. A recovered draft stays stopped until you save the partial trip or confirm discard. If no usable fix arrives, use manual entry. Estimated distance and endpoints are saved, not a route. There is no automatic detection, map service or tax calculation. Results are estimates with no guarantee of accuracy or compliance.
+Stop and save to finish, or stop to leave an unfinished trip. Only committed progress is recoverable. A recovered draft stays stopped until you save the partial trip or confirm discard. If no usable fix arrives, use manual entry. Estimated distance and endpoints are saved, not a route. There is no automatic detection, map service or tax calculation. Results are estimates with no guarantee of accuracy or compliance. To limit drift while stationary, the recorder waits until the new position clears the last accepted position’s accuracy radius plus its own. Weak signals, short journeys and tight turns can lead to missed distance.
 
 ## Privacy and recovery
 

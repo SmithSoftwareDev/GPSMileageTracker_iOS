@@ -151,6 +151,77 @@ final class ApplicationTests: XCTestCase {
         XCTAssertEqual(try repo.load().pendingGPS?.acceptedFixCount, 0)
     }
 
+    @MainActor
+    func testRestoredPermissionCannotRestartInterruptedSession() async throws {
+        let (store, id) = try await makeStore()
+        let driver = FakeLocation()
+        let tracker = LiveTripTracker(driver: driver, foreground: { true })
+        tracker.start(store: store, vehicleID: id, category: .business, now: t)
+        await store.waitForPendingWrites()
+        tracker.receive(fixes, now: t.addingTimeInterval(12))
+        driver.authorizationStatus = .restricted
+        tracker.authorizationChanged()
+        driver.authorizationStatus = .authorizedWhenInUse
+        tracker.authorizationChanged()
+        await store.waitForPendingWrites()
+        let pending = try XCTUnwrap(store.archive.pendingGPS)
+        XCTAssertEqual(pending.acceptedFixCount, 2)
+        tracker.start(store: store, vehicleID: id, category: .business, now: t.addingTimeInterval(15))
+        tracker.receive(fixes, now: t.addingTimeInterval(20))
+        await store.waitForPendingWrites()
+        XCTAssertFalse(driver.allowsBackgroundLocationUpdates)
+        XCTAssertFalse(driver.showsBackgroundLocationIndicator)
+        XCTAssertFalse(tracker.isRecording)
+        XCTAssertEqual(driver.starts, 1)
+        XCTAssertEqual(driver.stops, 1)
+        XCTAssertEqual(try TripRepository(directory: dir).load().pendingGPS, pending)
+    }
+
+    @MainActor
+    func testStationaryNoiseDoesNotWriteAndMovementSurvivesBackground() async throws {
+        let (store, id) = try await makeStore()
+        let driver = FakeLocation()
+        var active = true
+        let tracker = LiveTripTracker(driver: driver, foreground: { active })
+        tracker.start(store: store, vehicleID: id, category: .other, now: t)
+        await store.waitForPendingWrites()
+        active = false
+        let origin = GPSFix(latitude: 0, longitude: 0, time: t, horizontalAccuracyMeters: 25)
+        tracker.receive([origin], now: t)
+        await store.waitForPendingWrites()
+        let noisy = GPSFix(latitude: 0.0003, longitude: 0, time: t.addingTimeInterval(5),
+                           horizontalAccuracyMeters: 25)
+        tracker.receive([origin, noisy], now: noisy.time)
+        XCTAssertEqual(store.outstanding, 0)
+        XCTAssertEqual(store.archive.pendingGPS?.acceptedFixCount, 1)
+        tracker.receive([noisy, fixes[1], fixes[1]], now: t.addingTimeInterval(11))
+        tracker.stop()
+        await store.waitForPendingWrites()
+        let pending = try XCTUnwrap(TripRepository(directory: dir).load().pendingGPS)
+        XCTAssertEqual(pending.acceptedFixCount, 2)
+        XCTAssertEqual(pending.distanceMeters, 111.195, accuracy: 0.01)
+        XCTAssertEqual(pending.lastFix, fixes[1])
+        XCTAssertFalse(driver.showsBackgroundLocationIndicator)
+    }
+
+    @MainActor
+    func testForegroundLossDuringInitialCommitLeavesStoppedDraft() async throws {
+        let (store, id) = try await makeStore()
+        let driver = FakeLocation()
+        var active = true
+        let tracker = LiveTripTracker(driver: driver, foreground: { active })
+        tracker.start(store: store, vehicleID: id, category: .other, now: t)
+        active = false
+        await store.waitForPendingWrites()
+        active = true
+        tracker.authorizationChanged()
+        XCTAssertFalse(tracker.isRecording)
+        XCTAssertFalse(tracker.starting)
+        XCTAssertEqual(driver.starts, 0)
+        XCTAssertFalse(driver.allowsBackgroundLocationUpdates)
+        XCTAssertEqual(try TripRepository(directory: dir).load().pendingGPS?.acceptedFixCount, 0)
+    }
+
     func testBackupExclusionAndProtectionAfterAtomicReplacement() throws {
         let repo = TripRepository(directory: dir)
         for name in ["First", "Second"] {

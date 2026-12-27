@@ -37,13 +37,15 @@ private final class SimulatorFixtures: LocationDriver {
     func stopUpdatingLocation() {}
 
     func startUpdatingLocation() {
-        guard Self.scenario == "record" else { return }
+        guard ["record", "stationary"].contains(Self.scenario) else { return }
         Task {
-            try? await Task.sleep(nanoseconds: 400_000_000)
+            let first = GPSFix(latitude: 0, longitude: 0, time: Date(), horizontalAccuracyMeters: 5)
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
             guard allowsBackgroundLocationUpdates else { return }
             let now = Date()
-            let fix = GPSFix(latitude: 0, longitude: 0, time: now, horizontalAccuracyMeters: 5)
-            (delegate as? LiveTripTracker)?.receive([fix], now: now)
+            let last = GPSFix(latitude: Self.scenario == "record" ? 0.0006 : 0, longitude: 0,
+                              time: now, horizontalAccuracyMeters: 5)
+            (delegate as? LiveTripTracker)?.receive([first, last], now: now)
         }
     }
 
@@ -53,8 +55,10 @@ private final class SimulatorFixtures: LocationDriver {
             if scenario == "corrupt" {
                 try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
                 try? Data("{broken".utf8).write(to: repo.archiveURL)
-            } else if ["denied", "noFix", "record", "full", "vehicle"].contains(scenario) {
-                try? repo.save(TripArchive(vehicles: [Vehicle(name: "Fixture")]))
+            } else if ["denied", "noFix", "record", "full", "vehicle", "stationary", "choices"].contains(scenario) {
+                var vehicles = [Vehicle(name: "Fixture")]
+                if scenario == "choices" { vehicles.append(Vehicle(name: "Second")) }
+                try? repo.save(TripArchive(vehicles: vehicles))
             }
         }
         if scenario == "full" {

@@ -150,6 +150,11 @@ public final class TripRepository {
               let next = draft.lastFix, old.lastFix.map({ next.time > $0.time }) ?? true
         else { throw ArchiveError.invalid("stale GPS update") }
         try ArchiveValidation.validateDraft(draft)
+        if let previous = old.lastFix {
+            try ArchiveValidation.validateSegments(count: draft.acceptedFixCount - old.acceptedFixCount,
+                                                   distance: draft.distanceMeters - old.distanceMeters,
+                                                   from: previous.coordinate, since: previous.time, to: next)
+        }
         try commit(Self.join(body, draft))
         draftCache = (body, draft)
     }

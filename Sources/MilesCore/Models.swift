@@ -174,12 +174,23 @@ public enum ArchiveValidation {
                 throw ArchiveError.invalid("single GPS fix")
             }
         } else {
-            let duration = last.time.timeIntervalSince(draft.start)
-            guard duration > 0, Double(draft.acceptedFixCount - 1) * 12 <= draft.distanceMeters,
-                  draft.distanceMeters <= duration * 70 + 0.001,
-                  TripRecorder.distance(from: first, to: last.coordinate) <= draft.distanceMeters + 0.001
-            else { throw ArchiveError.invalid("inconsistent GPS distance") }
+            try validateSegments(count: draft.acceptedFixCount - 1, distance: draft.distanceMeters,
+                                 from: first, since: draft.start, to: last)
         }
+    }
+
+    // The archive retains endpoints only. A single segment is reconstructible,
+    // while a longer path can legitimately return to its initial coordinate.
+    static func validateSegments(count: Int, distance: Double, from first: Coordinate,
+                                 since start: Date, to last: GPSFix) throws {
+        let duration = last.time.timeIntervalSince(start)
+        let displacement = TripRecorder.distance(from: first, to: last.coordinate)
+        let tolerance = 0.001 // meters, including subtraction of cumulative values
+        guard count > 0, duration > 0, Double(count) * 12 <= distance + tolerance,
+              distance <= duration * 70 + tolerance,
+              displacement <= distance + tolerance,
+              count != 1 || abs(displacement - distance) <= tolerance
+        else { throw ArchiveError.invalid("inconsistent GPS distance") }
     }
 
     static func validDistance(_ value: Double) -> Bool {

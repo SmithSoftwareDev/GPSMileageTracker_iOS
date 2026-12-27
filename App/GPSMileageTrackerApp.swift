@@ -82,6 +82,11 @@ private struct TripsView: View {
                         Text(tracker.isRecording ? tracker.status : "Unfinished trip — recording is not active.")
                             .accessibilityIdentifier("recordingState")
                             .foregroundStyle(.secondary)
+                        if pending.acceptedFixCount == 1 {
+                            Text("No movement measured yet. Short trips or weak GPS can show zero miles.")
+                                .font(.caption)
+                                .accessibilityIdentifier("noMovement")
+                        }
                         if !tracker.isRecording && tracker.status != "GPS is off" {
                             Text(tracker.status).font(.caption)
                         }
@@ -221,6 +226,8 @@ private struct ManualTripView: View {
                     Text("Choose vehicle").tag(Optional<UUID>.none)
                     ForEach(store.archive.vehicles) { Text($0.name).tag(Optional($0.id)) }
                 }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("tripVehicle")
                 if trip?.source == .gps {
                     LabeledContent("Recorded distance", value: String(format: "%.2f mi", trip?.miles ?? 0))
                     LabeledContent("Start", value: start.formatted(date: .abbreviated, time: .shortened))
@@ -233,6 +240,8 @@ private struct ManualTripView: View {
                 Picker("Type", selection: $category) {
                     ForEach(TripCategory.allCases) { Text($0.title).tag($0) }
                 }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("tripCategory")
                 TextField("Notes (optional)", text: $note, axis: .vertical).lineLimit(2...4)
                     .autocorrectionDisabled()
                     .accessibilityIdentifier("notes")

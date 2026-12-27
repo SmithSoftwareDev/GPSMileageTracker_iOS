@@ -40,7 +40,7 @@ final class MileageUITests: XCTestCase {
         XCTAssertTrue(warning.label.contains("GPS endpoints"))
     }
 
-    func testAddVehicleManualEditAndConfirmedDeletion() {
+    func testAddVehicleManualEditAndConfirmedDeletion() throws {
         launch()
         tap(app.tabBars.buttons["Vehicles"])
         let name = app.textFields["Vehicle name"]
@@ -58,10 +58,16 @@ final class MileageUITests: XCTestCase {
         tap(trip)
         XCTAssertTrue(app.navigationBars["Edit Trip"].waitForExistence(timeout: 5))
         tap(miles)
-        miles.typeText("3")
+        let previous = try XCTUnwrap(miles.value as? String)
+        XCTAssertEqual(Double(previous), 12)
+        miles.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        miles.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count))
+        miles.typeText("123")
+        XCTAssertEqual(miles.value as? String, "123")
         tap(app.buttons["Save"])
-        XCTAssertTrue(trip.waitForExistence(timeout: 5))
-        XCTAssertTrue(trip.label.contains("123.00"))
+        let updated = expectation(for: NSPredicate(format: "exists == true AND label CONTAINS '123.00'"),
+                                  evaluatedWith: trip)
+        wait(for: [updated], timeout: 8)
         trip.swipeLeft()
         tap(app.buttons["Delete"])
         tap(app.buttons["Cancel"])
@@ -72,6 +78,40 @@ final class MileageUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["No trips yet"].waitForExistence(timeout: 5))
         tap(app.tabBars.buttons["Data"])
         XCTAssertFalse(app.buttons["Restore JSON backup"].isEnabled)
+    }
+
+    func testManualVehicleAndCategorySurviveRelaunch() {
+        launch("choices")
+        tap(app.buttons["Add trip"])
+        tap(app.buttons["tripVehicle"])
+        tap(app.buttons["Second"])
+        tap(app.buttons["tripCategory"])
+        tap(app.buttons["Charity"])
+        let miles = app.textFields["miles"]
+        tap(miles)
+        miles.typeText("7")
+        tap(app.buttons["Save"])
+        let trip = app.buttons["savedTrip"].firstMatch
+        XCTAssertTrue(trip.waitForExistence(timeout: 5))
+        app.terminate()
+        launch("choices")
+        XCTAssertTrue(trip.waitForExistence(timeout: 5))
+        XCTAssertTrue(trip.label.contains("Second"))
+        XCTAssertTrue(trip.label.contains("Charity"))
+        XCTAssertTrue(trip.label.contains("7.00"))
+    }
+
+    func testSingleFixWarnsBeforeAndAfterStopping() {
+        launch("stationary")
+        tap(app.buttons["Start GPS"])
+        waitEnabled(app.buttons["Stop & save"])
+        let warning = app.staticTexts["noMovement"]
+        XCTAssertTrue(warning.waitForExistence(timeout: 5))
+        XCTAssertTrue(warning.label.contains("zero miles"))
+        tap(app.buttons["Stop GPS"])
+        XCTAssertTrue(app.buttons["Discard unfinished trip"].waitForExistence(timeout: 5))
+        XCTAssertTrue(warning.exists)
+        XCTAssertFalse(app.buttons["savedTrip"].firstMatch.exists)
     }
 
     func testManualValidationAndWriteFailurePreserveEditor() {
@@ -130,7 +170,9 @@ final class MileageUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Stop GPS"].exists)
         tap(app.buttons["Save partial trip"])
         XCTAssertTrue(app.buttons["savedTrip"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["savedTrip"].firstMatch.label.contains("0.04"))
         tap(app.buttons["savedTrip"].firstMatch)
+        XCTAssertTrue(app.navigationBars["Edit Trip"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.textFields["miles"].exists)
         XCTAssertTrue(app.staticTexts["Recorded distance"].exists)
     }
@@ -143,7 +185,7 @@ final class MileageUITests: XCTestCase {
         app.activate()
         tap(app.buttons["Stop & save"])
         waitEnabled(app.buttons["Start GPS"])
-        XCTAssertTrue(app.buttons["savedTrip"].firstMatch.exists)
+        XCTAssertTrue(app.buttons["savedTrip"].firstMatch.label.contains("0.04"))
     }
 
     func testCompactPortraitLargeTextAndSafeArea() {

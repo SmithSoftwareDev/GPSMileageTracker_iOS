@@ -89,6 +89,16 @@ enum ArchiveStructure {
                         }
                         let index = stack.count - 1
                         guard stack[index].remaining.remove(key) != nil else { throw bad }
+                        // Reject fractional or exponent tokens before floating-point
+                        // conversion can round them into a supported version or count.
+                        if key == "schemaVersion" || key == "acceptedFixCount" {
+                            var j = i + 1
+                            while j < bytes.count && space(bytes[j]) { j += 1 }
+                            let digits = j
+                            while j < bytes.count && (48...57).contains(bytes[j]) { j += 1 }
+                            guard j > digits, j < bytes.count,
+                                  space(bytes[j]) || bytes[j] == 44 || bytes[j] == 125 else { throw bad }
+                        }
                         stack[index].key = key
                     }
                 case 44:
