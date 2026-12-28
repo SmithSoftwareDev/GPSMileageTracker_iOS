@@ -17,13 +17,23 @@ targets:
     platform: iOS
     deploymentTarget: "16.0"
     sources:
-      - path: App
-        excludes: ["Info.plist", "PrivacyInfo.xcprivacy"]
+      - path: App/AppEnvironment.swift
+      - path: App/BackupTransfer.swift
+      - path: App/GPSMileageTrackerApp.swift
+      - path: App/LiveTripTracker.swift
+      - path: App/MilesStore.swift
+      - path: Sources/MilesCore/ArchiveStructure.swift
+      - path: Sources/MilesCore/Ledger.swift
+      - path: Sources/MilesCore/Models.swift
+      - path: Sources/MilesCore/TripCSV.swift
+      - path: Sources/MilesCore/TripRecorder.swift
+      - path: Sources/MilesCore/TripRepository.swift
       - path: App/PrivacyInfo.xcprivacy
         buildPhase: resources
-      - path: Sources/MilesCore
     settings:
       base:
+        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_NAME: GPSMileageTracker
         PRODUCT_BUNDLE_IDENTIFIER: com.wiz3rdlibre.libremiles
         INFOPLIST_FILE: App/Info.plist
         GENERATE_INFOPLIST_FILE: "NO"
@@ -32,11 +42,14 @@ targets:
     type: bundle.unit-test
     platform: iOS
     deploymentTarget: "16.0"
-    sources: [NativeTests]
+    sources:
+      - path: NativeTests/ApplicationTests.swift
     dependencies:
       - target: GPSMileageTracker
     settings:
       base:
+        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_NAME: GPSMileageTrackerTests
         PRODUCT_BUNDLE_IDENTIFIER: com.wiz3rdlibre.libremiles.tests
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/GPSMileageTracker.app/GPSMileageTracker"
         BUNDLE_LOADER: "$(TEST_HOST)"
@@ -44,11 +57,14 @@ targets:
     type: bundle.ui-testing
     platform: iOS
     deploymentTarget: "16.0"
-    sources: [UITests]
+    sources:
+      - path: UITests/MileageUITests.swift
     dependencies:
       - target: GPSMileageTracker
     settings:
       base:
+        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_NAME: GPSMileageTrackerUITests
         PRODUCT_BUNDLE_IDENTIFIER: com.wiz3rdlibre.libremiles.uitests
         TEST_TARGET_NAME: GPSMileageTracker
 schemes:
