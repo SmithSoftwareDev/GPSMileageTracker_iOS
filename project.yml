@@ -38,6 +38,12 @@ targets:
         INFOPLIST_FILE: App/Info.plist
         GENERATE_INFOPLIST_FILE: "NO"
         ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: "NO"
+      configs:
+        Debug:
+          ENABLE_TESTABILITY: "YES"
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG"
+        Release:
+          ENABLE_TESTABILITY: "NO"
   GPSMileageTrackerTests:
     type: bundle.unit-test
     platform: iOS
