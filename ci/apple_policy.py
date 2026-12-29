@@ -2,6 +2,7 @@
 from pathlib import Path
 import plistlib
 import re
+import shlex
 import sys
 
 from evidence import EvidenceError, load_json, require, version
@@ -15,11 +16,29 @@ def settings(records, platform, configuration):
     expected = {
         "IPHONEOS_DEPLOYMENT_TARGET": "16.0", "TARGETED_DEVICE_FAMILY": "1",
         "CODE_SIGNING_ALLOWED": "NO", "CODE_SIGNING_REQUIRED": "NO",
-        "PLATFORM_NAME": platform, "CONFIGURATION": configuration
+        "PLATFORM_NAME": platform, "CONFIGURATION": configuration,
+        "ENABLE_TESTABILITY": "YES" if configuration == "Debug" else "NO",
     }
     for name, value in expected.items():
         require(apps[0].get(name) == value, "unexpected " + name)
     require(not apps[0].get("DEVELOPMENT_TEAM"), "unexpected signing team")
+    require((platform, configuration) in (("iphoneos", "Release"), ("iphonesimulator", "Debug")),
+            "unexpected SDK and configuration")
+    require(apps[0].get("SWIFT_VERSION") in ("5", "5.0"), "unexpected Swift language mode")
+    conditions = apps[0].get("SWIFT_ACTIVE_COMPILATION_CONDITIONS", "")
+    flags = apps[0].get("OTHER_SWIFT_FLAGS", "")
+    require(isinstance(conditions, str) and isinstance(flags, str), "malformed Swift settings")
+    try:
+        tokens = shlex.split(conditions)
+        options = shlex.split(flags)
+    except ValueError:
+        raise EvidenceError("malformed Swift flags") from None
+    debug = configuration == "Debug"
+    require(all(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", t) for t in tokens)
+            and ("DEBUG" in tokens) == debug, "unexpected Debug fixture selection")
+    require(not any(t in ("-enable-testing", "-disable-testing", "-disable-testable-attr-requires-testable-module",
+                          "-DDEBUG", "-D", "-swift-version") for t in options),
+            "unexpected Swift testability, language or condition override")
 
 
 def outputs(records):
@@ -81,6 +100,7 @@ def main():
         records = load_json(Path(path).read_bytes())
         settings(records, platform, extra)
         outputs(records)
+        print("Checked Swift 5, app testability and DEBUG condition", platform, extra)
         print("Checked product, executable, resources and plist paths", platform, extra)
         print("Checked iOS 16.0, iPhone only, signing disabled", platform, extra)
     elif mode == "product":

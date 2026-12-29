@@ -24,7 +24,10 @@ class EvidenceTest(unittest.TestCase):
         for platform, mode, sdk, mach in [("iphoneos", "Release", "iPhoneOS", "IOS"),
                                           ("iphonesimulator", "Debug", "iPhoneSimulator", "IOSSIMULATOR")]:
             data = dict(IPHONEOS_DEPLOYMENT_TARGET="16.0", TARGETED_DEVICE_FAMILY="1", PLATFORM_NAME=platform,
-                        CONFIGURATION=mode, CODE_SIGNING_ALLOWED="NO", CODE_SIGNING_REQUIRED="NO")
+                        CONFIGURATION=mode, CODE_SIGNING_ALLOWED="NO", CODE_SIGNING_REQUIRED="NO",
+                        ENABLE_TESTABILITY="YES" if mode == "Debug" else "NO", SWIFT_VERSION="5.0")
+            if mode == "Debug":
+                data["SWIFT_ACTIVE_COMPILATION_CONDITIONS"] = "DEBUG"
             def record(values):
                 return [{"target": "GPSMileageTracker", "buildSettings": values}]
             settings(record(data), platform, mode)

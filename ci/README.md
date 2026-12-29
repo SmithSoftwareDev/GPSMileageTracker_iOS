@@ -1,12 +1,18 @@
 # Native iOS qualification
 
-The sole trigger is a push creating the exact branch `qualification/phase-1b-ci-r8`. The job requires the canonical public repository and owner IDs, a non-fork, the initial creation event, attempt one, unchanged main and the pinned application parent. The job checks the actual GitHub-hosted environment, macOS major version and ARM64 architecture before checkout. Independently confirm runner policy, public standard compute eligibility and routing before creating this branch. GitHub can suppress events created by the workflow token. There is no alternate trigger.
+The sole trigger is a push creating the exact branch `qualification/phase-1b-ci-r11`. The job requires the canonical public repository and owner IDs, a non-fork, the initial creation event, attempt one, unchanged main and the pinned application parent. The job checks the actual GitHub-hosted environment, macOS major version and ARM64 architecture before checkout. Independently confirm runner policy, public standard compute eligibility and routing before creating this branch. GitHub can suppress events created by the workflow token. There is no alternate trigger.
 
-One standard `macos-15` job runs sequential steps. Each step requires prior success. Checkout uses anonymous HTTPS Git at the exact event SHA, depth five, with contents read permission. The verifier restricts the commit to the listed CI additions and checks the project-only revision, both application revisions, the reviewed application tree and the complete test inventory. No third-party actions, credentials, caches or artifact uploads are needed.
+One standard `macos-15` job runs sequential steps. Each step requires prior success. Checkout uses anonymous HTTPS Git at the exact event SHA, depth eight, with contents read permission. The verifier checks the CI change list, the typed file-protection assertion, the Debug configuration, the previously published head and its ancestry through main. It also checks the complete test inventory. No third-party actions, credentials, caches or artifact uploads are needed.
 
 ## Local checks
 
 From the repository root, run `python3 -B -m unittest discover -s ci -p 'test_*.py'` with Python 3.9 or later. These are synthetic infrastructure tests. The portable Swift driver and its coverage and performance checks remain available in `ci/portable.sh`. They have no dependency on the Apple evidence and are outside this workflow.
+
+## App module and fixture conditions
+
+The app target explicitly enables testing in Debug so its internal symbols are available to the application tests through the testable import. The Debug condition activates synthetic inputs only when the compiler also targets a simulator and the test launch supplies a valid identifier. Release disables testability. Check the generated app target and the resolved build settings before crediting these controls.
+
+The device executable, deployment floor and single matching privacy manifest must pass their checks before the simulator build starts. A subsequent simulator failure leaves that device evidence visible. Preserve the original command status and stop at the first failure.
 
 ## Apple steps
 
@@ -22,6 +28,8 @@ The result reader checks a single GPSMileageTracker plan, bundle and XCTest suit
 Treat unfamiliar output schemas as unresolved. Review the actual host, toolchain, runtime, deployment settings, command status, case identities and counts before accepting a run. Simulator results alone cannot establish hardware GPS accuracy, background reliability, battery use or iPhone 8 performance.
 
 ## Failure handling
+
+An explicit module testability rejection has its own category. A failed import can also follow a module build failure. Check earlier compiler diagnostics in that case. Swift isolation warnings, conformance errors and compiler notes are labeled separately. Numbered excerpts can contain Swift parameter labels that resemble an error prefix. Only diagnostic headers support attribution. The phase reflects the latest tool banner and can be interleaved.
 
 The Apple driver captures tool output under a new private runner directory for each stage. The public record gives the operation, exit status and a bounded classification. Source locations are limited to reviewed Swift basenames. Phase context refers to the last observed build command and may be interleaved. A separate line identifies command types from an explicit failed-command list. The filter scans to EOF, groups repeated causes and emits up to 16 diagnostic records of 220 characters each plus an omission notice. It does not copy arbitrary messages, paths, source excerpts, command lines, environment variables, test payloads or device identifiers. Host versions are projected separately from restricted formats. No logs are uploaded.
 

@@ -40,7 +40,7 @@ INCLUDED_SOURCE_FILE_NAMES EXCLUDED_SOURCE_FILE_NAMES INSTALL_PATH DSTROOT
 PROTECTED = REDIRECTS | set("""
 PRODUCT_NAME PRODUCT_BUNDLE_IDENTIFIER GENERATE_INFOPLIST_FILE INFOPLIST_FILE
 TEST_HOST BUNDLE_LOADER TEST_TARGET_NAME IPHONEOS_DEPLOYMENT_TARGET TARGETED_DEVICE_FAMILY
-CODE_SIGNING_ALLOWED CODE_SIGNING_REQUIRED
+CODE_SIGNING_ALLOWED CODE_SIGNING_REQUIRED ENABLE_TESTABILITY SWIFT_ACTIVE_COMPILATION_CONDITIONS SWIFT_VERSION OTHER_SWIFT_FLAGS
 """.split())
 
 
@@ -134,6 +134,14 @@ class Project:
                         "CODE_SIGNING_ALLOWED": "NO", "CODE_SIGNING_REQUIRED": "NO"}
             if name == APP:
                 expected["INFOPLIST_FILE"] = INFO
+                debug = config == "Debug"
+                require(local.get("ENABLE_TESTABILITY") == ("YES" if debug else "NO"),
+                        config + " target testability mismatch")
+                flags = local.get("SWIFT_ACTIVE_COMPILATION_CONDITIONS", "")
+                if isinstance(flags, str):
+                    flags = flags.split()
+                require(isinstance(flags, list) and all(isinstance(x, str) for x in flags)
+                        and ("DEBUG" in flags) == debug, config + " target fixture condition mismatch")
             else:
                 require("INFOPLIST_FILE" not in inherited, name + " unexpected plist input")
             if name == UNIT:
@@ -228,5 +236,6 @@ if __name__ == "__main__":
         sys.exit("Generated project rejected: " + str(error))
     except (OSError, ValueError, IndexError, RecursionError):
         sys.exit("Unreadable generated project")
+    print("Application target testability enabled for Debug only. Debug fixture condition present.")
     print("Generated graph checked for Debug and Release. Swift sources 11 app, 1 unit, 1 UI.")
     print("GPSMileageTracker Resources 1 PrivacyInfo.xcprivacy. Info.plist processing only. Three distinct products.")

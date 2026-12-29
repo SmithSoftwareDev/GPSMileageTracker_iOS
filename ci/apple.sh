@@ -101,21 +101,25 @@ build() {
   capture "$label" "" xcodebuild "${project[@]}" "${flags[@]}" "$@" || return $?
   echo "$label command completed"
 }
-check_settings "$target" iphonesimulator Debug
 if [[ "$stage" = compile ]]; then
   check_settings 'generic/platform=iOS' iphoneos Release
-  build device -configuration Release -destination 'generic/platform=iOS' build
-  build simulator -configuration Debug -destination "$target" build-for-testing
-  for platform in Release-iphoneos Debug-iphonesimulator; do
-    app="$tmp/Derived/Build/Products/$platform/GPSMileageTracker.app"
+  check_product() {
+    local platform="$1"
+    local app="$tmp/Derived/Build/Products/$platform/GPSMileageTracker.app"
     if [[ ! -x "$app/GPSMileageTracker" || ! -f "$app/PrivacyInfo.xcprivacy" ]]; then
       echo "Missing executable or privacy manifest for $platform"
-      exit 1
+      return 1
     fi
     capture "product-$platform" "$tmp/commands" xcrun vtool -show-build "$app/GPSMileageTracker"
     python3 ci/apple_policy.py product "${platform#*-}" "$app" "$tmp/commands"
-  done
+  }
+  build device -configuration Release -destination 'generic/platform=iOS' build
+  check_product Release-iphoneos
+  check_settings "$target" iphonesimulator Debug
+  build simulator -configuration Debug -destination "$target" build-for-testing
+  check_product Debug-iphonesimulator
 else
+  check_settings "$target" iphonesimulator Debug
   bundle=GPSMileageTrackerTests
   if [[ "$stage" = ui ]]; then bundle=GPSMileageTrackerUITests; fi
   result="$tmp/results.xcresult"

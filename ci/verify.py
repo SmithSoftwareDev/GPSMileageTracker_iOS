@@ -1,4 +1,4 @@
-"""Check the exact parent, permitted CI-only additions and target policy before building."""
+"""Check the exact parent, permitted CI-only changes and target policy before building."""
 from hashlib import sha256
 from pathlib import Path
 import plistlib
@@ -13,6 +13,12 @@ CONFIG = "29fcef352eb0bfbea93c35b2e7cef267d83ec081"
 CONFIG_TREE = "f71899427def0e924c931fd15cc769b6f2e4e675"
 SOURCE = "c34124a1a5c99505377bda103a8d54d738a5116c"
 TREE = "25cb0307afc6dcb74b3c53aff7be524d8f41af4b"
+PUBLISHED = "4ce4c34293d308211ebfe96502a40b2214d6cd6d"
+PUBLISHED_TREE = "bfac819d5ab913e84cceb49283499b7e009d7e99"
+DEBUG_CONFIG = "18ba7b00bcd5b9f07ec15b35ec69d0a978762010"
+DEBUG_TREE = "24df14dfba3d139cc69e4394c96fe6f4c7a1d8ea"
+ASSERTION = "6e4be7f89c8827aa45b06200b220d867c168ae56"
+ASSERTION_TREE = "5dc66ad551c74e63e7ae9154ca48abd714c0774c"
 
 
 def git(*args):
@@ -20,8 +26,19 @@ def git(*args):
 
 
 def verify():
-    require(git("rev-parse", "HEAD^") == CONFIG and git("rev-parse", "HEAD^1^{tree}") == CONFIG_TREE, "source drift")
-    require(git("show", "-s", "--format=%P", "HEAD") == CONFIG, "expected single parent")
+    for child, parent, tree in (("HEAD", ASSERTION, ASSERTION_TREE),
+                                (ASSERTION, DEBUG_CONFIG, DEBUG_TREE),
+                                (DEBUG_CONFIG, PUBLISHED, PUBLISHED_TREE),
+                                (PUBLISHED, CONFIG, CONFIG_TREE)):
+        require(git("show", "-s", "--format=%P", child) == parent, "unexpected or additional parent")
+        require(git("rev-parse", parent + "^{tree}") == tree, "parent tree mismatch")
+    require(git("diff", "--name-only", PUBLISHED, DEBUG_CONFIG) == "project.yml", "unexpected project edit")
+    require(git("diff", "--name-only", DEBUG_CONFIG, ASSERTION) == "NativeTests/ApplicationTests.swift",
+            "unexpected test edit")
+    changes = [".github/workflows/qualify.yml", "ci/README.md", "ci/apple.sh", "ci/apple_policy.py",
+               "ci/diagnostics.py", "ci/graph.py", "ci/test_debug.py", "ci/test_graph.py",
+               "ci/test_results.py", "ci/verify.py"]
+    require(git("diff", "--name-only", ASSERTION, "HEAD").splitlines() == changes, "unexpected CI diff")
     require(git("show", "-s", "--format=%P", CONFIG) == SOURCE, "unexpected configuration parent")
     require(git("rev-parse", SOURCE + "^{tree}") == TREE, "unexpected application tree")
     require(git("diff", "--name-only", SOURCE, CONFIG) == "project.yml", "unexpected source edit")
@@ -33,7 +50,7 @@ def verify():
                         "ci/portable.sh", "ci/xcodegen.py", "ci/evidence.py", "ci/xcresult.py", "ci/test_native.py",
                         "ci/diagnostics.py", "ci/test_diagnostics.py", "ci/toolchain.py", "ci/test_toolchain.py",
                         "ci/graph.py", "ci/test_graph.py", "ci/test_conflicts.py"])
-    require(git("diff", "--name-only", CONFIG, "HEAD").splitlines() == additions, "unexpected diff")
+    require(git("diff", "--name-only", CONFIG, PUBLISHED).splitlines() == additions, "unexpected diff")
     require(not git("status", "--porcelain"), "unclean checkout")
     require(all(
         row.startswith("100644 ") for row in git("ls-files", "-s").splitlines()), "unexpected mode")
@@ -61,7 +78,8 @@ def verify():
         for file in Path(folder).rglob("*.swift"):
             require(not re.search(r"URLSession|URLRequest|WKWebView|CloudKit|requestAlwaysAuthorization|"
                                   r"\b(print|NSLog|os_log)\(", file.read_text()), "review external data flows")
-    print("source", SOURCE, TREE, "configuration", CONFIG, CONFIG_TREE, "qualification", git("rev-parse", "HEAD"), git("rev-parse", "HEAD^{tree}"))
+    print("source", SOURCE, TREE, "configuration", DEBUG_CONFIG, DEBUG_TREE, "assertion", ASSERTION, ASSERTION_TREE)
+    print("qualification", git("rev-parse", "HEAD"), git("rev-parse", "HEAD^{tree}"))
 
 
 if __name__ == "__main__":

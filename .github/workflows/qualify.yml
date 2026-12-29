@@ -1,7 +1,7 @@
 name: Native iOS qualification
 on:
   push:
-    branches: [qualification/phase-1b-ci-r8]
+    branches: [qualification/phase-1b-ci-r11]
 permissions:
   contents: read
 concurrency:
@@ -27,7 +27,7 @@ jobs:
       github.event.repository.visibility == 'public' &&
       github.event.repository.default_branch == 'main' &&
       github.event.deleted == false &&
-      github.ref == 'refs/heads/qualification/phase-1b-ci-r8'
+      github.ref == 'refs/heads/qualification/phase-1b-ci-r11'
     runs-on: macos-15
     timeout-minutes: 75
     steps:
@@ -43,15 +43,18 @@ jobs:
           main=$(git -c credential.helper= ls-remote --refs https://github.com/SmithSoftwareDev/GPSMileageTracker_iOS.git refs/heads/main | cut -f1)
           test "$main" = ee09d4fd320e442eb13f45d120ca9aceea06385c
           git init -q
-          git -c credential.helper= fetch -q --no-tags --depth=5 https://github.com/SmithSoftwareDev/GPSMileageTracker_iOS.git "$GITHUB_SHA"
+          git -c credential.helper= fetch -q --no-tags --depth=8 https://github.com/SmithSoftwareDev/GPSMileageTracker_iOS.git "$GITHUB_SHA"
           git checkout -q --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = 29fcef352eb0bfbea93c35b2e7cef267d83ec081
-          test "$(git rev-parse HEAD^^)" = c34124a1a5c99505377bda103a8d54d738a5116c
-          test "$(git rev-parse HEAD^^^)" = 55154c4955b11f1694d3bd3794445698f2e87775
-          test "$(git rev-parse HEAD^^^^)" = ee09d4fd320e442eb13f45d120ca9aceea06385c
+          test "$(git rev-parse HEAD^)" = 6e4be7f89c8827aa45b06200b220d867c168ae56
+          test "$(git rev-parse HEAD^^)" = 18ba7b00bcd5b9f07ec15b35ec69d0a978762010
+          test "$(git rev-parse HEAD~3)" = 4ce4c34293d308211ebfe96502a40b2214d6cd6d
+          test "$(git rev-parse HEAD~4)" = 29fcef352eb0bfbea93c35b2e7cef267d83ec081
+          test "$(git rev-parse HEAD~5)" = c34124a1a5c99505377bda103a8d54d738a5116c
+          test "$(git rev-parse HEAD~6)" = 55154c4955b11f1694d3bd3794445698f2e87775
+          test "$(git rev-parse HEAD~7)" = ee09d4fd320e442eb13f45d120ca9aceea06385c
           python3 -B ci/verify.py
-          python3 -B -m unittest discover -s ci -p 'test_*.py'
+          python3 -B -m unittest discover -v -s ci -p 'test_*.py'
       - name: Generate and validate the Xcode project graph
         timeout-minutes: 3
         run: bash ci/apple.sh prepare

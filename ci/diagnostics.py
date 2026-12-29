@@ -30,6 +30,12 @@ SwiftCompile SwiftEmitModule ProcessInfoPlistFile CompileAssetCatalog
 # Rules are ordered by specificity. Labels are constant, including for errors
 # originating in arbitrary build scripts or third-party tools.
 RULES = [(re.compile(pattern, re.I), message) for pattern, message in [
+    (r"\bmodule\b.{0,120}\bnot (?:compiled|built) (?:for|with) testing\b|"
+     r"\bmodule\b.{0,120}\b(?:compiled|built) without (?:-enable-testing|testing support)\b",
+     "module not compiled for testing"),
+    (r"@testable\b|testable import|cannot import .{1,100} for testing", "testable import failed"),
+    (r"compiled (?:with|by) .{1,100}cannot be imported|incompatible (?:swift |compiler )?version|"
+     r"module compiled with swift|failed to build module .{1,90}SDK", "SDK or compiler module incompatibility"),
     (r"main actor.isolated|actor.isolated|nonisolated|global actor", "actor isolation violation"),
     (r"does not conform|cannot be used to satisfy|protocol requires", "protocol requirement mismatch"),
     (r"sendable|data race|concurrency.safe", "concurrency safety violation"),
@@ -72,9 +78,9 @@ RULES = [(re.compile(pattern, re.I), message) for pattern, message in [
 PHASE = re.compile(r"^\s*(SwiftCompile|SwiftEmitModule|SwiftDriver|CompileSwiftSources|CompileSwift|"
                    r"ProcessInfoPlistFile|CpResource|CompileAssetCatalog|Ld|CodeSign|"
                    r"PhaseScriptExecution|CopySwiftLibs|Validate|LinkStoryboards|CompileC|ExtractAppIntentsMetadata)\b")
-LOCATION = re.compile(r"(?<![\w.-])([a-zA-Z0-9_]{1,40})\.swift:([1-9][0-9]{0,3})(?::([1-9][0-9]{0,3}))?:\s*(?:fatal )?(?:error|note):")
+LOCATION = re.compile(r"(?<![\w.-])([a-zA-Z0-9_]{1,40})\.swift:([1-9][0-9]{0,3})(?::([1-9][0-9]{0,3}))?:\s*(?:fatal )?(?:error|note|warning):", re.I)
 ERROR = re.compile(r"(?:^|:\s*|\s)(?:fatal )?error:|^\s*(?:fatal |internal )?error\b", re.I)
-CLEAR = re.compile(r"^\s*(?:(?:xcodebuild|clang|ld|swift(?:c|-frontend)?|<unknown>(?::0)?|[^\n]{1,500}\.swift(?::\d+){1,2}):\s*)?"
+CLEAR = re.compile(r"^\s*(?:(?:xcodebuild|clang|ld|swift(?:c|-frontend)?|<unknown>(?::0)?|[^\n]{1,500}\.(?:swift|swiftinterface|h|m|mm)(?::\d+){1,2}):\s*)?"
                    r"(?:fatal )?error:|^\s*\*\* (?:BUILD|TEST|TESTING) (?:FAILED|CANCELLED|CANCELED) \*\*", re.I)
 ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 WINDOW = 16384
@@ -164,20 +170,62 @@ def producer(line, path):
     return " | ".join(fields)
 
 
+# The Swift renderer repeats source text below the diagnostic. For example,
+# a delegate parameter named "error: Error" is not another compiler error.
+EXCERPT = re.compile(r"^(?:\d+\s*\||(?:\|\s*)+(?:[|^~\x60-]|$)|"
+                     r"func locationManager\(.{1,160}didFailWithError error:\s*(?:any )?Error\))")
+SEVERITY = re.compile(r"(?:^|:\s*)(?:fatal )?(error|warning|note):\s*", re.I)
+ISOLATION = re.compile(r"actor.isolated|nonisolated|global actor|mainactor", re.I)
+WITNESS = re.compile(r"conform|protocol|requirement|witness", re.I)
+SDK_SYMBOL = re.compile(r"\b(?:CLLocationManager(?:Delegate)?|CLLocation|CLAuthorizationStatus|"
+                        r"CoreLocation|LocationDriver|UIApplication|FileProtectionType)\b")
+DECLARATION = re.compile(r"does not conform|non.matching type|requires that|incompatible|"
+                         r"has no member|cannot override|is unavailable|protocol requires|"
+                         r"cannot be used to satisfy|conflicts with|different type|incorrect argument label", re.I)
+
+
 def describe(line, phase):
     match = LOCATION.search(line)
     location = ""
     if match and match[1] in SOURCES:
         location = match[1] + ".swift:" + match[2] + (":" + match[3] if match[3] else "")
+    prefix = SEVERITY.search(line)
+    severity = prefix[1].lower() if prefix else None
+    message = line[prefix.end():] if prefix else line
     terms = []
-    for token in re.findall(r"[a-zA-Z0-9_]+(?:\.(?:plist|xcprivacy|yml))?", line):
+    for token in re.findall(r"[a-zA-Z0-9_]+(?:\.(?:plist|xcprivacy|yml))?", message):
         if token in TERMS and token not in terms:
             terms.append(token)
             if len(terms) == 4:
                 break
-    reason = next((msg for rule, msg in RULES if rule.search(line)), None)
-    if ": note:" in line and not ERROR.search(line):
+    reason = next((msg for rule, msg in RULES if rule.search(message)), None)
+    actor = ISOLATION.search(message)
+    sdk = SDK_SYMBOL.search(message)
+    if severity == "note":
         reason = "related compiler note"
+        if actor or "preconcurrency" in message.lower():
+            reason += " - actor isolation"
+        elif sdk or WITNESS.search(message):
+            reason += " - declaration or conformance"
+        elif re.search(r"import|module|dependency", message, re.I):
+            reason += " - module dependency"
+    elif severity == "warning":
+        if not actor:
+            return None, None
+        reason = "actor conformance warning" if WITNESS.search(message) else "actor isolation warning"
+    elif severity == "error":
+        if actor and WITNESS.search(message):
+            reason = "actor isolation conformance error"
+        elif (location.startswith("ApplicationTests.swift:3:") or location == "ApplicationTests.swift:3") and reason != "module not compiled for testing":
+            # This is the pinned testable import site. A missing or rejected
+            # dependency here can be downstream of a failed app compilation.
+            if reason in (None, "module unavailable", "testable import failed", "unresolved declaration"):
+                reason = "testable import failed - check upstream module"
+        elif sdk and DECLARATION.search(message) and reason != "API availability mismatch":
+            reason = "SDK declaration or protocol mismatch"
+        elif re.search(r"(?:unable to find|missing) module dependency|failed to build module|"
+                       r"could not build (?:Objective-C |Swift )?module|failed to import", message, re.I):
+            reason = "module dependency failed - check upstream build"
     if not reason:
         reason = "unclassified error" if ERROR.search(line) else "unclassified failure"
     return reason, " | ".join(filter(None, [phase, location, reason, " ".join(terms)]))
@@ -230,15 +278,17 @@ def summarize(stream, failed, extra=None):
             contradictory = True
         if not (failed or contradictory):
             continue
-        if not line or ("warning:" in line.lower() and not ERROR.search(line)):
+        if not line or (EXCERPT.match(line) and not CLEAR.search(line)):
             continue
-        if not (ERROR.search(line) or ": note:" in line or re.search(
+        if not (ERROR.search(line) or SEVERITY.search(line) or re.search(
                 r"failed|failure|undefined symbols?|duplicate symbols?|^ld:|not found|"
                 r"multiple commands produce|stack dump|signal [0-9]|sandbox:|segmentation fault|"
                 r"timed out|cancelled|canceled|invalid spec|no space left|abort trap|spec validation|cycle inside", line, re.I)):
             continue
         reason, record = describe(line, phase)
-        group = residual if reason in {
+        if not reason:
+            continue
+        group = residual if reason.startswith("related compiler note") or reason.endswith(" warning") or reason in {
             "related compiler note", "unclassified failure", "unclassified error",
             "build command failed", "link command failed", "unsuccessful build summary"
         } else primary
@@ -250,7 +300,15 @@ def summarize(stream, failed, extra=None):
                 last = record
     if not (failed or contradictory):
         return [], False
-    rows = [b[0] for group in (primary, residual) for b in group.values()]
+    # Give the specific failure classes a slot even after unrelated cascades.
+    priority = ("module not compiled for testing", "actor isolation conformance error",
+                "SDK declaration or protocol mismatch", "SDK or compiler module incompatibility",
+                "testable import failed", "testable import failed - check upstream module",
+                "module dependency failed - check upstream build")
+    first = [reason for reason in priority if reason in primary]
+    rows = [primary[k][0] for k in first]
+    rows += [b[0] for k, b in primary.items() if k not in first]
+    rows += [b[0] for b in residual.values()]
     if reported:
         rows.insert(1, "failed command types | " + " ".join(reported[:6]))
     rows += [item for group in (primary, residual) for b in group.values() for item in b[1:]]

@@ -19,6 +19,10 @@ def fixture():
 
     def configs(values):
         ids = [add("XCBuildConfiguration", name=name, buildSettings=values.copy()) for name in ("Debug", "Release")]
+        if values.get("PRODUCT_NAME") == g.APP:
+            objects[ids[0]]["buildSettings"].update(ENABLE_TESTABILITY="YES",
+                                                    SWIFT_ACTIVE_COMPILATION_CONDITIONS="$(inherited) DEBUG")
+            objects[ids[1]]["buildSettings"].update(ENABLE_TESTABILITY="NO")
         return add("XCConfigurationList", buildConfigurations=ids)
 
     files = []
