@@ -229,7 +229,8 @@ final class ApplicationTests: XCTestCase {
             let flag = try dir.resourceValues(forKeys: [.isExcludedFromBackupKey])
             XCTAssertEqual(flag.isExcludedFromBackup, true)
             let attributes = try FileManager.default.attributesOfItem(atPath: repo.archiveURL.path)
-            XCTAssertEqual(attributes[.protectionKey] as? FileProtectionType, .completeUntilFirstUserAuthentication)
+            let protection = try XCTUnwrap(attributes[.protectionKey] as? FileProtectionType)
+            XCTAssertEqual(protection.rawValue, FileProtectionType.completeUntilFirstUserAuthentication.rawValue)
         }
     }
 
